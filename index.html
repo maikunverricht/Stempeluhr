@@ -2145,7 +2145,7 @@ function zeitenSpiegeln(){
       if(st){
         let osec=0,oeur=0,on=0;
         entries.forEach(e=>{
-          if(buchungsSchluessel(e).some(x=>st.karte[x]))return;
+          if(buchungRechnung(e,st))return; /* wie die Monatsübersicht: Schlüssel, umgebucht, Leistungszeitraum */
           const w=hours(e.dur)*(e.satz||60);
           osec+=e.dur;oeur+=w;on++;
           /* Auch je Auftrag – das Auftragsbuch muss wissen, ob seine
