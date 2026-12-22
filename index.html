@@ -2092,6 +2092,17 @@ function satzFuer(agb,auf){
   if(a&&a.satz!=null)return a.satz;
   const g=master.auftraggeber.find(x=>x.name===agb);
   return g&&g.satz!=null?g.satz:60;}
+/* Seit 22.12.2026: Der Wert einer Buchung rechnet mit dem Satz, der heute im
+   Auftragsbuch steht – erst über die IDs, dann über die Namen. Der beim Buchen
+   eingefrorene Satz gilt nur, wenn das Auftragsbuch keinen kennt. Vorher stand in
+   Buchungen ohne hinterlegten Satz pauschal 60 €, und Stunden × Satz ging nicht auf.
+   Das Rechnungsbuch rechnet genauso. */
+function satzVon(e){
+  const a=(e.aufId&&master.auftraege.find(x=>x.id===String(e.aufId)))||auftragVon(e.auftraggeber,e.auftrag);
+  if(a&&a.satz!=null)return a.satz;
+  const g=(e.agbId&&master.auftraggeber.find(x=>x.id===String(e.agbId)))||master.auftraggeber.find(x=>x.name===e.auftraggeber);
+  if(g&&g.satz!=null)return g.satz;
+  return e.satz||60;}
 function idsFuer(agb,auf){
   const g=master.auftraggeber.find(x=>x.name===agb),a=auftragVon(agb,auf);
   return{agbId:g?g.id:null,aufId:a?a.id:null};}
@@ -2128,7 +2139,7 @@ function zeitenSpiegeln(){
     if(typeof entries==="undefined"||!Array.isArray(entries))return;
     const jeAuftrag={},jeAuftraggeber={};let sec=0,wert=0;
     entries.forEach(e=>{
-      const w=hours(e.dur)*(e.satz||60);sec+=e.dur;wert+=w;
+      const w=hours(e.dur)*satzVon(e);sec+=e.dur;wert+=w;
       if(e.aufId){const z=jeAuftrag[e.aufId]||(jeAuftrag[e.aufId]={sec:0,eur:0,n:0,letzte:null});
         z.sec+=e.dur;z.eur+=w;z.n++;if(!z.letzte||e.start>z.letzte)z.letzte=e.start;}
       if(e.agbId){const z=jeAuftraggeber[e.agbId]||(jeAuftraggeber[e.agbId]={sec:0,eur:0,n:0});
@@ -2146,7 +2157,7 @@ function zeitenSpiegeln(){
         let osec=0,oeur=0,on=0;
         entries.forEach(e=>{
           if(buchungRechnung(e,st))return; /* wie die Monatsübersicht: Schlüssel, umgebucht, Leistungszeitraum */
-          const w=hours(e.dur)*(e.satz||60);
+          const w=hours(e.dur)*satzVon(e);
           osec+=e.dur;oeur+=w;on++;
           /* Auch je Auftrag – das Auftragsbuch muss wissen, ob seine
              Bilanz vollständig ist oder noch Stunden unterwegs sind. */
@@ -2441,7 +2452,7 @@ addEventListener("storage",e=>{if(e.key===AB_LS)abLaden();});
 addEventListener("visibilitychange",()=>{if(!document.hidden&&gestartet)abLaden();});
 
 // ---- Auswertung ----
-function groupSum(key){const m={};entries.forEach(e=>{if(!m[e[key]])m[e[key]]={sec:0,eur:0};m[e[key]].sec+=e.dur;m[e[key]].eur+=hours(e.dur)*(e.satz||60);});return Object.entries(m).sort((a,b)=>b[1].sec-a[1].sec);}
+function groupSum(key){const m={};entries.forEach(e=>{if(!m[e[key]])m[e[key]]={sec:0,eur:0};m[e[key]].sec+=e.dur;m[e[key]].eur+=hours(e.dur)*satzVon(e);});return Object.entries(m).sort((a,b)=>b[1].sec-a[1].sec);}
 function renderBars(el,data,showEur){if(!data.length){el.innerHTML='<div class="empty">Noch keine Daten.</div>';return;}const max=data[0][1].sec;
   el.innerHTML=data.map(([name,o])=>'<div class="row"><span class="lbl" style="min-width:90px">'+esc(name)+'</span>'+
     '<div class="bar"><span style="width:'+(max?Math.round(o.sec/max*100):0)+'%"></span></div>'+
@@ -2546,7 +2557,7 @@ function kontoVon(g){
   if(!eig.length&&!ks)return null;
   const je={};
   eig.forEach(e=>{const ym=ymVon(e.start),z=je[ym]||(je[ym]={h:0,eur:0});
-    z.h+=hours(e.dur);z.eur+=hours(e.dur)*(e.satz||60);});
+    z.h+=hours(e.dur);z.eur+=hours(e.dur)*satzVon(e);});
   const keys=Object.keys(je).sort(),jetzt=ymVon(Date.now());
   if(ks&&(!keys.length||ks.ab<keys[0]))keys.unshift(ks.ab);
   const bis=keys[keys.length-1]>jetzt?keys[keys.length-1]:jetzt;
@@ -2616,7 +2627,7 @@ function renderKonto(){
 /* Seit 22.11.2026: „Nicht abgerechnet“ rechnet die laufende Zeit mit – zum Satz der letzten
    Buchung, weil der Auftrag erst beim Stoppen gewählt wird. Nach dem Stoppen zählt die echte Buchung. */
 let suOffen=null;
-function suLaufSatz(){let l=null;entries.forEach(e=>{if(!l||e.start>l.start)l=e;});return l?{satz:l.satz||satzFuer(l.auftraggeber,l.auftrag),wer:l.auftrag||l.auftraggeber}:{satz:60,wer:""};}
+function suLaufSatz(){let l=null;entries.forEach(e=>{if(!l||e.start>l.start)l=e;});return l?{satz:satzVon(l)||satzFuer(l.auftraggeber,l.auftrag),wer:l.auftrag||l.auftraggeber}:{satz:60,wer:""};}
 function suOffenZeigen(){
   const k=$("s-open");if(!k)return;
   if(suOffen==null){k.textContent="–";k.title="";k.classList.remove("live");return;}
@@ -2626,7 +2637,9 @@ function suOffenZeigen(){
   else{k.textContent=eur.format(suOffen);k.title="";k.classList.remove("live");}
 }
 function monatAgg(){const m={};entries.forEach(e=>{const d=dt(e.start),ym=d.getFullYear()+"-"+two(d.getMonth()+1),k=ym+"|"+e.auftraggeber;
-  if(!m[k])m[k]={key:k,ym:ym,monat:d.toLocaleDateString("de-DE",{month:"long",year:"numeric"}),agb:e.auftraggeber,sec:0,satz:e.satz||60,ord:d.getFullYear()*100+d.getMonth()};m[k].sec+=e.dur;});
+  if(!m[k])m[k]={key:k,ym:ym,monat:d.toLocaleDateString("de-DE",{month:"long",year:"numeric"}),agb:e.auftraggeber,sec:0,eur:0,saetze:new Set(),ord:d.getFullYear()*100+d.getMonth()};
+  const sz=satzVon(e);m[k].sec+=e.dur;m[k].eur+=hours(e.dur)*sz;m[k].saetze.add(sz);});
+  Object.values(m).forEach(r=>{r.satz=r.saetze.size===1?[...r.saetze][0]:null;});
   return Object.values(m).sort((a,b)=>b.ord-a.ord||a.agb.localeCompare(b.agb));}
 function renderMonat(){
   const st=rbStand();
@@ -2636,7 +2649,7 @@ function renderMonat(){
     let ab=0, offEurRow=0, paidEur=0, billEur=0; const nummern=new Set();
     const z={bezahlt:0,teil:0,unbezahlt:0,entwurf:0,storniert:0,storno:0};
     eig.forEach(e=>{
-      const m=buchungRechnung(e,st), wert=hours(e.dur)*(e.satz||r.satz);
+      const m=buchungRechnung(e,st), wert=hours(e.dur)*satzVon(e);
       if(m){ab++; nummern.add(m.info.nummer); z[m.info.state]=(z[m.info.state]||0)+1;
         billEur+=wert; paidEur+=wert*(m.info.anteil||0);}
       else offEurRow+=wert;
@@ -2692,7 +2705,7 @@ function renderMonat(){
       }
       return '<tr'+(st&&r.z.bezahlt===r.anz?' style="opacity:.7"':'')+'><td>'+esc(r.monat)+'</td><td>'+esc(r.agb)+'</td>'+
         '<td class="num">'+fmtClock(r.sec)+' <small style="color:var(--muted)">('+nf2.format(hours(r.sec))+')</small></td>'+
-        '<td class="num">'+eur.format(r.satz)+'</td><td class="num">'+eur2.format(hours(r.sec)*r.satz)+'</td>'+
+        '<td class="num">'+(r.satz!=null?eur2.format(r.satz):'<span title="Mehrere Aufträge mit verschiedenen Sätzen">gemischt</span>')+'</td><td class="num">'+eur2.format(r.eur)+'</td>'+
         '<td>'+zelle+'</td><td><button class="ghost mo-sz" type="button" data-sz="'+esc(r.ym)+'" data-agb="'+esc(r.agb)+'" title="Stundenzettel für diesen Monat als PDF">Stundenzettel</button></td></tr>';
     }).join("")+'</tbody></table>'+hinweis;
   altVerdrahten();
@@ -2733,15 +2746,15 @@ function renderYear(){const years=[...new Set(entries.map(e=>dt(e.start).getFull
   const cur=sel.value&&years.includes(+sel.value)?+sel.value:years[0];
   sel.innerHTML=years.map(y=>'<option'+(y===cur?" selected":"")+'>'+y+'</option>').join("");
   const mon=new Array(12).fill(0),bet=new Array(12).fill(0);
-  entries.filter(e=>dt(e.start).getFullYear()===cur).forEach(e=>{const m=dt(e.start).getMonth();mon[m]+=e.dur;bet[m]+=hours(e.dur)*(e.satz||60);});
+  entries.filter(e=>dt(e.start).getFullYear()===cur).forEach(e=>{const m=dt(e.start).getMonth();mon[m]+=e.dur;bet[m]+=hours(e.dur)*satzVon(e);});
   const mn=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
   let tSec=0,tEur=0;let rows="";for(let i=0;i<12;i++){if(!mon[i])continue;tSec+=mon[i];tEur+=bet[i];
-    rows+='<tr><td>'+mn[i]+'</td><td class="num">'+nf2.format(hours(mon[i]))+'</td><td class="num">'+eur.format(bet[i])+'</td></tr>';}
+    rows+='<tr><td>'+mn[i]+'</td><td class="num">'+nf2.format(hours(mon[i]))+'</td><td class="num">'+eur2.format(bet[i])+'</td></tr>';}
   $("yearView").innerHTML=rows?'<table><thead><tr><th>Monat</th><th class="num">Stunden</th><th class="num">Betrag</th></tr></thead><tbody>'+rows+
-    '</tbody><tfoot><tr><td style="font-weight:700;border-top:2px solid var(--line)">Gesamt '+cur+'</td><td class="num" style="font-weight:700;border-top:2px solid var(--line)">'+nf2.format(hours(tSec))+'</td><td class="num" style="font-weight:700;border-top:2px solid var(--line)">'+eur.format(tEur)+'</td></tr></tfoot></table>':'<div class="empty">Keine Daten in '+cur+'.</div>';}
+    '</tbody><tfoot><tr><td style="font-weight:700;border-top:2px solid var(--line)">Gesamt '+cur+'</td><td class="num" style="font-weight:700;border-top:2px solid var(--line)">'+nf2.format(hours(tSec))+'</td><td class="num" style="font-weight:700;border-top:2px solid var(--line)">'+eur2.format(tEur)+'</td></tr></tfoot></table>':'<div class="empty">Keine Daten in '+cur+'.</div>';}
 $("yearSel").addEventListener("change",renderYear);
 $("onlyOpenInv").addEventListener("change",e=>{settings.onlyOpenInv=e.target.checked;saveSettings();renderMonat();});
-function render(){const totalSec=entries.reduce((s,e)=>s+e.dur,0),totalEur=entries.reduce((s,e)=>s+hours(e.dur)*(e.satz||60),0);
+function render(){const totalSec=entries.reduce((s,e)=>s+e.dur,0),totalEur=entries.reduce((s,e)=>s+hours(e.dur)*satzVon(e),0);
   const today=new Date();today.setHours(0,0,0,0);const todaySec=entries.filter(e=>e.start>=today.getTime()).reduce((s,e)=>s+e.dur,0);
   $("s-total").textContent=nf2.format(hours(totalSec));$("s-eur").textContent=eur.format(totalEur);$("s-today").textContent=nf2.format(hours(todaySec));
   renderBars($("byAuftraggeber"),groupSum("auftraggeber"),true);renderBars($("byAuftrag"),groupSum("auftrag"),false);
@@ -2756,7 +2769,7 @@ function tableRows(){let rows=[...entries];const f=$("filterAuftraggeber").value
   const k=sortState.key,dir=sortState.dir;
   rows.sort((a,b)=>{let va=a[k],vb=b[k];if(k==="auftraggeber"||k==="auftrag"){return dir*String(va).localeCompare(String(vb));}return dir*((va||0)-(vb||0));});
   return rows;}
-function sumOf(rows){const sec=rows.reduce((a,e)=>a+e.dur,0),e=rows.reduce((a,x)=>a+hours(x.dur)*(x.satz||60),0);return{sec:sec,eur:e,n:rows.length};}
+function sumOf(rows){const sec=rows.reduce((a,e)=>a+e.dur,0),e=rows.reduce((a,x)=>a+hours(x.dur)*satzVon(x),0);return{sec:sec,eur:e,n:rows.length};}
 function updateFilterSum(rows){const el=$("filterSum");if(!el)return;const t=sumOf(rows);
   el.textContent=t.n+" Buchung"+(t.n===1?"":"en")+" \u00b7 "+fmtClock(t.sec)+" ("+nf2.format(hours(t.sec))+" h) \u00b7 "+eur2.format(t.eur);
   el.className="pill "+(t.n?"ok":"");}
@@ -2808,9 +2821,10 @@ function zeitenRows(){return [...entries].sort((a,b)=>a.start-b.start).map(e=>{c
     Ende:en.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),Stunden:Math.round(hours(e.dur)*100)/100,
     Auftraggeber:e.auftraggeber,Auftrag:e.auftrag,Notiz:e.notiz||""};});}
 function monatRows(){const m={};entries.forEach(e=>{const d=dt(e.start),k=d.getFullYear()+"-"+two(d.getMonth()+1)+"|"+e.auftraggeber;
-  if(!m[k])m[k]={key:k,Monat:d.toLocaleDateString("de-DE",{month:"long",year:"numeric"}),Auftraggeber:e.auftraggeber,sec:0,satz:e.satz||60,ord:d.getFullYear()*100+d.getMonth()};m[k].sec+=e.dur;});
+  if(!m[k])m[k]={key:k,Monat:d.toLocaleDateString("de-DE",{month:"long",year:"numeric"}),Auftraggeber:e.auftraggeber,sec:0,eur:0,saetze:new Set(),ord:d.getFullYear()*100+d.getMonth()};
+  const sz=satzVon(e);m[k].sec+=e.dur;m[k].eur+=hours(e.dur)*sz;m[k].saetze.add(sz);});
   return Object.values(m).sort((a,b)=>a.ord-b.ord).map(r=>{const iv=invFor(r.key);
-    return{Monat:r.Monat,Auftraggeber:r.Auftraggeber,Stunden:Math.round(hours(r.sec)*100)/100,"Stundensatz (EUR/h)":r.satz,"Betrag (EUR)":Math.round(hours(r.sec)*r.satz*100)/100,
+    return{Monat:r.Monat,Auftraggeber:r.Auftraggeber,Stunden:Math.round(hours(r.sec)*100)/100,"Stundensatz (EUR/h)":r.saetze.size===1?[...r.saetze][0]:"gemischt","Betrag (EUR)":Math.round(r.eur*100)/100,
       "Rechnung gestellt":iv.gestellt?"ja":"nein","Rechnungsnummer":iv.nr||"","Rechnungsdatum":iv.datum||"","Schl\u00fcssel":r.key};});}
 function buildWorkbook(){const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(zeitenRows().length?zeitenRows():[{Datum:"",Start:"",Ende:"",Stunden:"",Auftraggeber:"",Auftrag:"",Notiz:""}]),"Zeiten");
@@ -2946,7 +2960,7 @@ function szZeilen(mk,agb,auf){
       return {e:e,tag:s0.getFullYear()+"-"+two(s0.getMonth()+1)+"-"+two(s0.getDate()),d:s0,
         beginn:s0.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),
         ende:dt(endTs).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),
-        pause:Math.max(0,Math.round(spanne-e.dur)),sec:e.dur,eur:hours(e.dur)*(e.satz||60)};});
+        pause:Math.max(0,Math.round(spanne-e.dur)),sec:e.dur,eur:hours(e.dur)*satzVon(e)};});
 }
 const WTAG=["So","Mo","Di","Mi","Do","Fr","Sa"];
 function hm(sec){const m=Math.round(sec/60);return Math.floor(m/60)+":"+two(m%60);}
@@ -3069,7 +3083,7 @@ function szPdf(o){
   const zeilen=[["Arbeitszeit gesamt",nf2.format(hours(t.sec))+" h  ("+hm(t.sec)+" Std.)"],["Arbeitstage",String(t.tage)],
     ["Buchungen",String(t.n)]];
   if(t.pause>=60)zeilen.push(["Pausen gesamt",hm(t.pause)+" Std."]);
-  const satzSet=[...new Set(z.map(x=>x.e.satz||60))];
+  const satzSet=[...new Set(z.map(x=>satzVon(x.e)))];
   if(o.amount){if(satzSet.length===1)zeilen.push(["Stundensatz",nf2.format(satzSet[0])+" EUR"]);
     zeilen.push(["Betrag (netto)",nf2.format(t.eur)+" EUR"]);}
   const boxH=zeilen.length*6+3;platz(boxH+4);
