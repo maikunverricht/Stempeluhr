@@ -599,6 +599,7 @@ html[data-theme="light"]{
 #szView tr.sz-folge td.sz-tag{color:transparent}
 #szView tfoot td{font-weight:700;border-top:2px solid var(--line)}
 #szView .sz-wo{color:var(--muted-2);font-family:var(--mono);font-size:10.5px;margin-right:6px;text-transform:uppercase}
+.sz-weg{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-2px 0 14px;font-size:13.5px;color:var(--text-2)}
 .mo-sz{padding:3px 9px;font-size:11.5px;white-space:nowrap}
 
 /* ═══ Rahmen wie in den übrigen Werkzeugen ═══ */
@@ -901,8 +902,10 @@ html,body{overflow-x:clip}
         <select class="ghost" id="szAgb" aria-label="Auftraggeber"></select>
         <select class="ghost" id="szAuf" aria-label="Auftrag"></select>
         <span class="pill sz-sum" id="szSum"></span>
-        <button class="btn-primary" type="button" id="szPdf">PDF erstellen</button>
+        <button class="ghost" type="button" id="szPdf">PDF erstellen</button>
+        <button class="btn-primary" type="button" id="szEin">Einreichen</button>
       </div>
+      <div class="sz-weg" id="szWeg" role="status" hidden></div>
       <div id="szView" style="overflow-x:auto"></div>
       </div>
     </div>
@@ -971,6 +974,20 @@ html,body{overflow-x:clip}
       <button class="discard" id="mgmtReload">Neu laden</button>
       <button class="discard" id="mgmtOpen">Im Auftragsbuch bearbeiten ↗</button>
       <button class="save" id="mgmtClose">Fertig</button>
+    </div>
+  </div>
+</div>
+
+<!-- Stundenzettel einreichen -->
+<div class="overlay" id="einOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="einTitel">
+    <h3 id="einTitel">Stundenzettel einreichen</h3>
+    <p id="einInfo"></p>
+    <div class="field"><label for="einName">Dein Name</label><input id="einName" maxlength="80" autocomplete="name"><div class="hint">So, wie du beim Arbeitgeber unter Personal geführt wirst.</div></div>
+    <div class="field"><label for="einWeg">Wohin?</label><select id="einWeg"><option value="hier">Personal im Kontor, auf diesem Gerät</option><option value="datei">Als Datei an den Arbeitgeber</option></select><div class="hint" id="einHin"></div></div>
+    <div class="modal-actions">
+      <button class="discard" type="button" id="einAb">Abbrechen</button>
+      <button class="save" type="button" id="einGo">Einreichen</button>
     </div>
   </div>
 </div>
@@ -1690,9 +1707,10 @@ WBTor({
     "stempeluhr_settings_v1",
     "stempeluhr_backups_v1",
     "stempeluhr_warn_dismiss",
+    "stempeluhr_eingereicht_v1",
     "wb-stempeluhr-summe"
   ],
-  "schreiben": "#toggle,#pauseBtn,#addManual,#mSave,#manSave,#mDiscard,#linkExcel,#importExcel,#saveExcel,#restoreBtn,#openMgmt,#mgmtReload,#warnDismiss,#toastBtn,[data-id],[data-edit]",
+  "schreiben": "#szEin,#einGo,#toggle,#pauseBtn,#addManual,#mSave,#manSave,#mDiscard,#linkExcel,#importExcel,#saveExcel,#restoreBtn,#openMgmt,#mgmtReload,#warnDismiss,#toastBtn,[data-id],[data-edit]",
   "ausgabe": "#exportPdf,#exportCsv,#downloadExcel,#backupBtn,#mgmtExport,#pdfGo",
   "demo": {
     "wb-auftragsbuch-data": {
@@ -1908,6 +1926,9 @@ const R=132, C=2*Math.PI*R, $=id=>document.getElementById(id);
    Gespiegelte Bestände (Lesekopien, geschrieben nur vom Eigentümer):
      wb-auftragsbuch-data    Auftraggeber und Aufträge   (Auftragsbuch)
      wb-stempeluhr-summe     Stunden je Auftrag          (Stempeluhr)
+     wb-personal-stand       Stand je Stundenzettel      (Personal)
+   Eingangsfach (Stempeluhr legt hinein, Personal leert es):
+     wb-stundenzettel-eingang
    ════════════════════════════════════════════════════════════════ */
 const WB = (function(){
   const KANAL = 'werkbank', WECK = 'wb-signal';
@@ -2965,6 +2986,7 @@ function renderSZ(){
   const aufs=[...new Set(entries.filter(e=>monthKey(e.start)===mk&&(!agb||e.auftraggeber===agb)).map(e=>e.auftrag))].sort();
   const auf=aufs.includes(aS.value)?aS.value:"";
   aS.innerHTML='<option value="">Alle Aufträge</option>'+aufs.map(a=>'<option value="'+esc(a)+'">'+esc(a)+'</option>').join("");aS.value=auf;
+  szWegZeigen(mk,agb);
   const z=szZeilen(mk,agb,auf),t=szSumme(z);
   $("szSum").textContent=t.tage+" Tag"+(t.tage===1?"":"e")+" · "+hm(t.sec)+" h ("+nf2.format(hours(t.sec))+")";
   $("szSum").className="pill "+(t.n?"ok":"");
@@ -2985,6 +3007,64 @@ function renderSZ(){
 }
 ["szMonth","szAgb","szAuf"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",()=>{if(id==="szMonth"){$("szAgb").selectedIndex=0;$("szAuf").value="";}if(id==="szAgb")$("szAuf").value="";renderSZ();});});
 $("szPdf").addEventListener("click",()=>openPdfDlg($("szMonth").value,$("szAgb").value,$("szAuf").value));
+
+/* ═══════ Einreichen (seit 22.12.2026) ═══════
+   Ein Monat für einen Auftraggeber geht an „Personal“ im Kontor: auf demselben
+   Gerät über das Eingangsfach, sonst als Datei. Übergeben werden Stunden und PDF,
+   keine Beträge – der Satz hier ist der des Auftrags, nicht der Lohn. Den Stand
+   danach meldet Personal über seine Lesekopie zurück. */
+const EIN_LS="stempeluhr_eingereicht_v1", FACH_LS="wb-stundenzettel-eingang", PERSONAL_LS="wb-personal-stand";
+const EIN_STAND={eingereicht:["warn","Eingereicht"],uebergeben:["warn","Beim Buchführer"],abrechnung:["warn","Abrechnung da, Überweisung folgt"],fertig:["ok","Überwiesen und abgeschlossen"]};
+function einLesen(){const x=WB.lesen(EIN_LS);return x&&typeof x==="object"?x:{};}
+function szWegZeigen(mk,agb){
+  const box=$("szWeg"),k=$("szEin"),e=agb?einLesen()[mk+"|"+agb]:null;
+  k.textContent=e?"Erneut einreichen":"Einreichen";box.hidden=!e;if(!e)return;
+  const am=new Date(e.am).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"});
+  const p=WB.lesen(PERSONAL_LS),v=p&&Array.isArray(p.vorgaenge)?p.vorgaenge.find(x=>x&&Array.isArray(x.ids)&&x.ids.includes(e.id)):null;
+  const fach=WB.lesen(FACH_LS),wartet=!!(fach&&Array.isArray(fach.liste)&&fach.liste.some(x=>x&&x.id===e.id));
+  const st=v&&EIN_STAND[v.status]||(wartet?EIN_STAND.eingereicht:e.weg==="datei"?["","Als Datei weitergegeben"]:["warn","In Personal nicht mehr vorhanden"]);
+  const seit=v&&/^\d{4}-\d{2}-\d{2}$/.test(v.seit)&&v.status!=="eingereicht"?" · seit "+v.seit.split("-").reverse().join("."):"";
+  const anders=szSumme(szZeilen(mk,agb,"")).sec!==e.sec;
+  box.innerHTML='<span class="pill '+st[0]+'">'+esc(st[1])+'</span><span>eingereicht am '+esc(am)+esc(seit)+'</span>'+
+    (anders?'<span class="pill warn">Stunden seitdem geändert – bitte erneut einreichen</span>':'');
+}
+function einHinweis(){const d=$("einWeg").value==="datei";
+  $("einHin").textContent=d?"Du bekommst eine Datei zum Weiterschicken. Der Arbeitgeber liest sie unter Personal ein.":"Der Stundenzettel erscheint sofort unter Personal.";
+  $("einGo").textContent=d?"Datei erstellen":"Einreichen";}
+let einWahl=null;
+$("szEin").addEventListener("click",()=>{
+  const mk=$("szMonth").value,agb=$("szAgb").value;
+  if(!mk||!entries.length){alert("Noch keine Buchungen vorhanden.");return;}
+  if(!agb){alert("Bitte zuerst oben einen Auftraggeber wählen. Eingereicht wird immer für einen.");return;}
+  const t=szSumme(szZeilen(mk,agb,""));einWahl={mk:mk,agb:agb};
+  $("einInfo").textContent=monthLabel(mk)+" · "+agb+" · "+nf2.format(hours(t.sec))+" Stunden an "+t.tage+(t.tage===1?" Tag":" Tagen")+
+    (mk===monthKey(Date.now())?". Der Monat läuft noch.":"");
+  $("einName").value=localStorage.getItem(B_KEY)||"";
+  const vor=einLesen()[mk+"|"+agb];$("einWeg").value=vor&&vor.weg==="datei"?"datei":"hier";
+  einHinweis();$("einOverlay").classList.add("open");$("einName").focus();
+});
+$("einWeg").addEventListener("change",einHinweis);
+$("einAb").addEventListener("click",()=>$("einOverlay").classList.remove("open"));
+$("einGo").addEventListener("click",async()=>{
+  const name=$("einName").value.trim(),weg=$("einWeg").value,w=einWahl;if(!w)return;
+  if(!name){$("einName").focus();$("einHin").textContent="Bitte trage zuerst deinen Namen ein.";return;}
+  localStorage.setItem(B_KEY,name);
+  const t=szSumme(szZeilen(w.mk,w.agb,""));
+  const x={app:"stempeluhr-stundenzettel",version:1,id:"sz-"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),
+    name:name,monat:w.mk,auftraggeber:w.agb,sec:Math.round(t.sec),tage:t.tage,am:new Date().toISOString(),pdf:""};
+  try{if(window.jspdf)x.pdf=szPdf({mk:w.mk,agb:w.agb,auf:"",bearb:name,notes:true,amount:false,sub:true,kopf:settings.pdfHeader||"",sign:settings.pdfSign!==false}).output("datauristring");}catch(e){x.pdf="";}
+  if(weg==="datei"){
+    const dn=("Stundenzettel_"+w.mk+"_"+name).replace(/[\\/:*?"<>|]/g,"-")+".json",b=new Blob([JSON.stringify(x)],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=dn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
+  }else{
+    const f=WB.lesen(FACH_LS),liste=f&&Array.isArray(f.liste)?f.liste:[];
+    if(!WB.schreiben(FACH_LS,{liste:liste.concat(x)})){alert("Einreichen fehlgeschlagen: Der Speicher des Browsers ist voll oder gesperrt.");return;}
+    WB.melden("stundenzettel");
+  }
+  const m=einLesen();m[w.mk+"|"+w.agb]={id:x.id,sec:t.sec,am:x.am,weg:weg};WB.schreiben(EIN_LS,m);
+  $("einOverlay").classList.remove("open");renderSZ();
+});
+WB.horchen("personal",()=>{if(gestartet)renderSZ();});
 
 /* PDF im Stil eines ordentlichen Stundenzettels. Gibt das jsPDF-Dokument zurück. */
 function szPdf(o){
