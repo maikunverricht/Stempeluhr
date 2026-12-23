@@ -988,6 +988,7 @@ html .pill[hidden],html .pill:empty{display:none}
 <!-- Himmel im Kopfband, eine Quelle für Kontor und alle Werkzeuge -->
 <script src="../Kontor/himmel/himmel.js" defer></script>
 <link rel="stylesheet" href="../Kontor/himmel/form.css">
+<script src="../Kontor/himmel/bewegung.js" defer></script>
 </head>
 <body>
 <div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
@@ -3428,7 +3429,9 @@ $("pdfGo").addEventListener("click",()=>{
   const doc=szPdf(o);
   let fname=($("pdfName").value.trim()||"Stundenzettel").replace(/[\\/:*?"<>|]/g,"-");
   if(!/\.pdf$/i.test(fname))fname+=".pdf";
-  doc.save(fname);$("pdfOverlay").classList.remove("open");
+  doc.save(fname);
+  const zu=()=>$("pdfOverlay").classList.remove("open");
+  if(window.WBBewegung)WBBewegung.fortschritt($("pdfGo")).fertig().then(zu);else zu();
 });
 
 // ---- UI aus Settings ----
