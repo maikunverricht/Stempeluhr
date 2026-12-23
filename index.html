@@ -803,7 +803,7 @@ html,body{overflow-x:clip}
    damit er in allen Werkzeugen gleich bleibt und sich leicht abgleichen lässt. */
 :root:root{
   --k-grund:#EEF1F6; --k-band-1:#B9CEEB; --k-band-2:#D6E3F5; --k-karte:#FFFFFF; --k-mulde:#F3F6FA; --k-mulde-tief:#E2E8F0;
-  --k-tinte:#121A26; --k-tinte-2:#4D5A6B; --k-tinte-3:#7A8697;
+  --k-tinte:#121A26; --k-tinte-2:#4D5A6B; --k-tinte-3:#5F6B7C;
   --k-linie:rgba(18,26,38,.08); --k-linie-2:rgba(18,26,38,.14);
   --k-dunkel:#141A22; --k-blau:#3E63C9; --k-apricot:#E9906F;
   --k-s1:0 1px 2px rgba(25,45,80,.05),0 4px 14px -4px rgba(25,45,80,.10);
@@ -852,6 +852,8 @@ html.eingebettet main{padding-top:0}
 
 /* Kopf: frei auf dem Band, Knöpfe als Pillen */
 html .nav{padding:calc(12px + env(safe-area-inset-top)) clamp(14px,2.4vw,36px) 0;background:none;border:0;box-shadow:none}
+/* Seit 23.12.2026: Beim Scrollen bekommt der feste Kopf einen Grund, damit nichts durchscheint. */
+html.gescrollt:not(.eingebettet) .nav{padding-bottom:10px;background:var(--k-grund);box-shadow:0 1px 0 var(--k-linie),var(--k-s1)}
 html .nav-in{max-width:none;height:48px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
 html .brand{font-size:18px;font-weight:500;gap:12px}
 html .brand b{font-variation-settings:normal;font-weight:600}
@@ -930,6 +932,29 @@ html .warnbanner{max-width:none;width:auto;margin:12px clamp(14px,2.4vw,36px) 0}
 html.eingebettet body{padding-top:0}
 html button.ghost{border:0;border-radius:999px;background:var(--k-karte);color:var(--k-tinte);box-shadow:var(--k-s1)}
 html button.ghost:hover{background:var(--k-karte);box-shadow:var(--k-s2)}
+/* Seit 23.12.2026: Ohne Weichzeichner braucht alles Schwebende einen deckenden Grund. */
+html .toast,html .modal,html dialog,html dialog .sheet{background:var(--k-karte);color:var(--k-tinte)}
+/* Seit 23.12.2026: Text in Pillen mittig; Tabellen am Handy als Karten statt seitlich abgeschnitten. */
+html .pill{display:inline-flex;align-items:center}
+html .pill[hidden],html .pill:empty{display:none}
+@media (max-width:640px){
+  #filterSum,#szSum,#invSummary{height:auto;min-height:34px;padding:6px 14px}
+  .mob table,.mob tbody,.mob tfoot{display:block;width:100%}
+  .mob thead{display:block}
+  .mob thead tr{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 2px 8px}
+  .mob thead th{display:none}
+  .mob thead th.sortable{display:block;padding:6px 0;border:0}
+  .mob tbody tr,.mob tfoot tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:12px 14px;margin-bottom:8px;
+    border-radius:14px;background:var(--k-mulde);box-shadow:var(--k-innen)}
+  .mob tbody td,.mob tfoot td{display:block;padding:0!important;border:0!important;text-align:left!important;white-space:normal!important;min-width:0;overflow-wrap:anywhere}
+  .mob td[data-l]::before{content:attr(data-l);display:block;font-size:11.5px;font-weight:400;color:var(--k-tinte-3)}
+  .mob td.breit{grid-column:1/-1}
+  .mob tbody td,.mob tbody tr:hover td{background:none!important}
+  #tableWrap tbody tr{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #tableWrap tbody td small{display:none}
+  #tableWrap td.halb{grid-column:span 2}
+  .mob td.leer{display:none!important}
+}
 /* ═══ Ende Werkbank-Leitstand ═══ */
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%2306090E'/%3E%3Cg%20transform='translate%2816%2016%29%20scale%280.19%29%20translate%28-60%20-56%29'%3E%3Cpath%20d='M26%2C16%20V62%20A34%2C34%200%200%200%2094%2C62%20V16'%20fill='none'%20stroke='%23EDF0F3'%20stroke-width='22'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3Ccircle%20cx='60'%20cy='64'%20r='18.5'%20fill='%23F2B33D'/%3E%3C/g%3E%3C/svg%3E">
@@ -1846,6 +1871,7 @@ WBTor({
     "stempeluhr_backups_v1",
     "stempeluhr_warn_dismiss",
     "stempeluhr_eingereicht_v1",
+    "stempeluhr_offen_v1",
     "wb-stempeluhr-summe"
   ],
   "schreiben": "#szEin,#einGo,#toggle,#pauseBtn,#addManual,#mSave,#manSave,#mDiscard,#linkExcel,#importExcel,#saveExcel,#restoreBtn,#openMgmt,#mgmtReload,#warnDismiss,#toastBtn,[data-id],[data-edit]",
@@ -2028,7 +2054,7 @@ WBTor({
 <script>
 const TITEL0=document.title;
 const LS_KEY="stempeluhr_entries_v2", M_KEY="stempeluhr_master_v1", B_KEY="stempeluhr_bearbeiter",
-  RUN_KEY="stempeluhr_run_v1", R_KEY="stempeluhr_rechnungen_v1", S_KEY="stempeluhr_settings_v1", BK_KEY="stempeluhr_backups_v1", WARN_KEY="stempeluhr_warn_dismiss";
+  RUN_KEY="stempeluhr_run_v1", OFFEN_KEY="stempeluhr_offen_v1", R_KEY="stempeluhr_rechnungen_v1", S_KEY="stempeluhr_settings_v1", BK_KEY="stempeluhr_backups_v1", WARN_KEY="stempeluhr_warn_dismiss";
 const R=132, C=2*Math.PI*R, $=id=>document.getElementById(id);
 
 /* ════════════════════════════════════════════════════════════════
@@ -2352,6 +2378,7 @@ const nf2=new Intl.NumberFormat("de-DE",{minimumFractionDigits:2,maximumFraction
 const eur=new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR",maximumFractionDigits:0});
 const eur2=new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"});
 function fmtClock(s){const t=Math.floor(s/60),h=Math.floor(t/60),m=t%60;return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");}
+function fmtDauer(s){return s<3600?fmtMMSS(s)+" min":Math.floor(s/3600)+":"+String(Math.floor(s%3600/60)).padStart(2,"0")+" h";}
 function fmtMMSS(s){const m=Math.floor(s/60),x=Math.floor(s%60);return String(m).padStart(2,"0")+":"+String(x).padStart(2,"0");}
 function hours(s){return s/3600;}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
@@ -2361,7 +2388,7 @@ function roundDur(sec){const r=settings.rounding;if(!r)return sec;const step=r*6
 
 // ---- Toast / Undo ----
 function showToast(msg,label,cb){$("toastMsg").textContent=msg;const b=$("toastBtn");
-  if(cb){b.style.display="";b.textContent=label||"Rückgängig";b.onclick=()=>{cb();hideToast();};}else b.style.display="none";
+  if(cb){b.style.display="";b.textContent=label||"Rückgängig";b.onclick=()=>{hideToast();cb();};}else b.style.display="none";
   $("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(hideToast,6000);}
 function hideToast(){$("toast").classList.remove("show");}
 
@@ -2489,11 +2516,20 @@ function tick(){const el=currentElapsed();document.title=(clock.paused?"⏸ ":"�
   ring.style.strokeDashoffset=C*(1-(el%3600)/3600);
   $("liveMeta").textContent=(clock.paused?"Pausiert · ":"Läuft seit ")+dt(clock.bookingStart).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
   suBuehne();suOffenZeigen();if(Math.floor(el)%60===0)renderWeek();}
-function startClock(){clock={running:true,paused:false,accumSec:0,segStart:Date.now(),bookingStart:Date.now()};persistRun();uiRunning();tick();tickTimer=setInterval(tick,1000);}
+/* Seit 23.12.2026: Die gestoppte Zeit liegt bis zum Speichern oder Verwerfen im Speicher.
+   Lädt die Seite vorher neu, fragt der Dialog beim nächsten Start noch einmal nach. */
+function offenMerken(){localStorage.setItem(OFFEN_KEY,JSON.stringify({start:pendingStart,end:pendingEnd,dur:pendingDur}));}
+function offenWeg(){localStorage.removeItem(OFFEN_KEY);}
+function offenHolen(){let o=null;try{o=JSON.parse(localStorage.getItem(OFFEN_KEY));}catch(e){}
+  if(!o||!(o.start>0)||!(o.end>=o.start)||!(o.dur>=0))return false;
+  pendingStart=o.start;pendingEnd=o.end;pendingDur=o.dur;$("mDur").textContent=fmtDauer(pendingDur);openBooking();return true;}
+function startClock(){if(offenHolen())return;clock={running:true,paused:false,accumSec:0,segStart:Date.now(),bookingStart:Date.now()};persistRun();uiRunning();tick();tickTimer=setInterval(tick,1000);}
 function pauseClock(){if(!clock.running||clock.paused)return;clock.accumSec+=(Date.now()-clock.segStart)/1000;clock.segStart=null;clock.paused=true;persistRun();clearInterval(tickTimer);tick();uiPaused();}
 function resumeClock(){if(!clock.running||!clock.paused)return;clock.segStart=Date.now();clock.paused=false;persistRun();tickTimer=setInterval(tick,1000);uiRunning();tick();}
-function stopClock(){const total=Math.round(currentElapsed());clock.running=false;clearInterval(tickTimer);persistRun();
-  pendingStart=clock.bookingStart;pendingEnd=Date.now();pendingDur=roundDur(total);uiIdle();$("mDur").textContent=fmtMMSS(pendingDur);openBooking();}
+function stopClock(){const total=Math.round(currentElapsed());
+  pendingStart=clock.bookingStart;pendingEnd=Date.now();pendingDur=roundDur(total);
+  offenMerken();   /* erst merken, dann die laufende Uhr löschen */
+  clock.running=false;clearInterval(tickTimer);persistRun();uiIdle();$("mDur").textContent=fmtDauer(pendingDur);openBooking();}
 $("toggle").addEventListener("click",()=>clock.running?stopClock():startClock());
 $("pauseBtn").addEventListener("click",()=>clock.paused?resumeClock():pauseClock());
 $("rounding").addEventListener("change",e=>{settings.rounding=parseInt(e.target.value,10)||0;saveSettings();});
@@ -2512,10 +2548,18 @@ function openBooking(){
 $("mAuftraggeber").addEventListener("change",e=>{const t=[...new Set(jobsFor(e.target.value))];
   $("mAuftrag").innerHTML='<option value="" disabled selected>— wählen —</option>'+t.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");});
 $("mSave").addEventListener("click",async()=>{const agb=$("mAuftraggeber").value,auf=$("mAuftrag").value;
-  if(!agb){$("mAuftraggeber").focus();return;}snapshot();
+  if(!agb){$("mAuftraggeber").focus();return;}
+  /* In einem zweiten Fenster schon gespeichert oder verworfen: nicht doppelt buchen. */
+  if(!localStorage.getItem(OFFEN_KEY)){$("overlay").classList.remove("open");entries=load();render();showToast("Diese Zeit ist schon erledigt.");return;}
+  snapshot();
   entries.push(Object.assign({id:Date.now(),start:pendingStart,end:pendingEnd,dur:pendingDur,auftraggeber:agb,auftrag:auf||"Ohne Auftrag",notiz:$("mNotiz").value.trim(),satz:satzFuer(agb,auf)},idsFuer(agb,auf)));
-  save();$("overlay").classList.remove("open");render();await autoSaveExcel();});
-$("mDiscard").addEventListener("click",()=>$("overlay").classList.remove("open"));
+  save();offenWeg();$("overlay").classList.remove("open");render();await autoSaveExcel();});
+$("mDiscard").addEventListener("click",()=>{offenWeg();$("overlay").classList.remove("open");
+  const s=pendingStart,e=pendingEnd,d=pendingDur;
+  showToast(fmtDauer(d)+" verworfen","Rückgängig",()=>{
+    if(clock.running||localStorage.getItem(OFFEN_KEY)){pendingStart=s;pendingEnd=e;pendingDur=d;
+      showToast("Es läuft schon eine neue Zeit. Trag die alte über „Nachtragen“ ein.");return;}
+    pendingStart=s;pendingEnd=e;pendingDur=d;offenMerken();offenHolen();});});
 
 // ---- Überlappung ----
 function overlaps(start,end,exclId){return entries.some(e=>e.id!==exclId && start<(e.end||e.start+e.dur*1000) && end>e.start);}
@@ -2882,6 +2926,15 @@ function altVerdrahten(){
   });
 }
 
+/* Seit 23.12.2026: Spaltennamen an die Zellen, damit sie am Handy als Karte lesbar bleiben. */
+function mobBeschriften(id){const w=$(id);if(!w)return;w.classList.add("mob");
+  w.querySelectorAll("table").forEach(t=>{const k=[...t.querySelectorAll("thead th")].map(x=>x.textContent.replace(/[▲▼]/g,"").trim());
+    t.querySelectorAll("tbody tr,tfoot tr").forEach(r=>{let i=0;[...r.cells].forEach(z=>{
+      const l=k[i]||"",fuss=!!z.closest("tfoot"),txt=z.textContent.trim();i+=z.colSpan;
+      if(l&&!fuss)z.dataset.l=l;
+      z.classList.toggle("leer",!txt||txt==="—");
+      z.classList.toggle("breit",/^(Monat|Auftraggeber|Auftrag|Notiz|Tätigkeit|Rechnung|Abrechnung \/ Zahlung)$/.test(l)&&!fuss);
+      z.classList.toggle("halb",id==="tableWrap"&&(l==="Auftraggeber"||l==="Auftrag"));});});});}
 function startOfWeek(d){const x=new Date(d);const day=(x.getDay()+6)%7;x.setHours(0,0,0,0);x.setDate(x.getDate()-day);return x;}
 function renderWeek(){
   /* Seit 21.11.2026: Säulen je Tag, nach Auftrag eingefärbt; heute mit der
@@ -2911,8 +2964,8 @@ function renderYear(){const years=[...new Set(entries.map(e=>dt(e.start).getFull
     rows+='<tr><td>'+mn[i]+'</td><td class="num">'+nf2.format(hours(mon[i]))+'</td><td class="num">'+eur2.format(bet[i])+'</td></tr>';}
   $("yearView").innerHTML=rows?'<table><thead><tr><th>Monat</th><th class="num">Stunden</th><th class="num">Betrag</th></tr></thead><tbody>'+rows+
     '</tbody><tfoot><tr><td style="font-weight:700;border-top:2px solid var(--line)">Gesamt '+cur+'</td><td class="num" style="font-weight:700;border-top:2px solid var(--line)">'+nf2.format(hours(tSec))+'</td><td class="num" style="font-weight:700;border-top:2px solid var(--line)">'+eur2.format(tEur)+'</td></tr></tfoot></table>':'<div class="empty">Keine Daten in '+cur+'.</div>';}
-$("yearSel").addEventListener("change",renderYear);
-$("onlyOpenInv").addEventListener("change",e=>{settings.onlyOpenInv=e.target.checked;saveSettings();renderMonat();});
+$("yearSel").addEventListener("change",()=>{renderYear();mobBeschriften("yearView");});
+$("onlyOpenInv").addEventListener("change",e=>{settings.onlyOpenInv=e.target.checked;saveSettings();renderMonat();mobBeschriften("monatsuebersicht");});
 function render(){const totalSec=entries.reduce((s,e)=>s+e.dur,0),totalEur=entries.reduce((s,e)=>s+hours(e.dur)*satzVon(e),0);
   const today=new Date();today.setHours(0,0,0,0);const todaySec=entries.filter(e=>e.start>=today.getTime()).reduce((s,e)=>s+e.dur,0);
   $("s-total").textContent=nf2.format(hours(totalSec));$("s-eur").textContent=eur.format(totalEur);$("s-today").textContent=nf2.format(hours(todaySec));
@@ -2920,7 +2973,7 @@ function render(){const totalSec=entries.reduce((s,e)=>s+e.dur,0),totalEur=entri
   renderWeek();renderYear();renderMonat();renderKonto();renderSZ();
   const sel=$("filterAuftraggeber"),cur=sel.value;const agb=[...new Set(entries.map(e=>e.auftraggeber))];
   sel.innerHTML='<option value="">Alle Auftraggeber</option>'+agb.map(a=>'<option value="'+esc(a)+'">'+esc(a)+'</option>').join("");sel.value=cur;
-  renderTable();updateWarn();suBuehne();}
+  renderTable();["monatsuebersicht","yearView","szView","kontoView"].forEach(mobBeschriften);updateWarn();suBuehne();}
 function tableRows(){let rows=[...entries];const f=$("filterAuftraggeber").value,von=$("fVon").value,bis=$("fBis").value;
   if(f)rows=rows.filter(e=>e.auftraggeber===f);
   if(von){const t=new Date(von+"T00:00").getTime();rows=rows.filter(e=>e.start>=t);}
@@ -2964,7 +3017,7 @@ function renderTable(){rbMerker=null;const rows=tableRows();updateFilterSum(rows
     '<td class="num">'+s.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+'</td><td class="num">'+en.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+'</td>'+
     '<td class="num">'+fmtClock(e.dur)+' <small style="color:var(--muted)">('+nf2.format(hours(e.dur))+')</small></td><td>'+esc(e.auftraggeber)+'</td><td>'+esc(e.auftrag)+'</td>'+
     '<td style="color:var(--muted)">'+esc(e.notiz||"—")+'</td>'+
-    '<td style="white-space:nowrap">'+rechnungsZelle(e)+'</td><td style="white-space:nowrap"><button class="ghost" style="padding:2px 7px" data-edit="'+e.id+'">✎</button> <button class="del" data-id="'+e.id+'">✕</button></td></tr>';}).join("")+'</tbody>'+tableFoot(rows)+'</table>';
+    '<td style="white-space:nowrap">'+rechnungsZelle(e)+'</td><td style="white-space:nowrap"><button class="ghost" style="padding:2px 7px" data-edit="'+e.id+'">✎</button> <button class="del" data-id="'+e.id+'">✕</button></td></tr>';}).join("")+'</tbody>'+tableFoot(rows)+'</table>';mobBeschriften("tableWrap");
   $("tableWrap").querySelectorAll("th.sortable").forEach(th=>th.addEventListener("click",()=>{const k=th.dataset.k;
     if(sortState.key===k)sortState.dir*=-1;else{sortState.key=k;sortState.dir=(k==="auftraggeber"||k==="auftrag")?1:-1;}renderTable();}));
   $("tableWrap").querySelectorAll(".del").forEach(b=>b.addEventListener("click",async()=>{const id=b.dataset.id;
@@ -3157,7 +3210,7 @@ function renderSZ(){
     '</tbody><tfoot><tr><td>'+t.tage+' Arbeitstag'+(t.tage===1?'':'e')+'</td><td></td><td></td><td class="num">'+(t.pause>=60?hm(t.pause):"–")+'</td>'+
     '<td class="num">'+hm(t.sec)+' <small>('+nf2.format(hours(t.sec))+')</small></td><td colspan="'+(1+(mehrAgb?1:0)+(mehrAuf?1:0))+'">'+eur2.format(t.eur)+'</td></tr></tfoot></table>';
 }
-["szMonth","szAgb","szAuf"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",()=>{if(id==="szMonth"){$("szAgb").selectedIndex=0;$("szAuf").value="";}if(id==="szAgb")$("szAuf").value="";renderSZ();});});
+["szMonth","szAgb","szAuf"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",()=>{if(id==="szMonth"){$("szAgb").selectedIndex=0;$("szAuf").value="";}if(id==="szAgb")$("szAuf").value="";renderSZ();mobBeschriften("szView");});});
 $("szPdf").addEventListener("click",()=>openPdfDlg($("szMonth").value,$("szAgb").value,$("szAuf").value));
 
 /* ═══════ Einreichen (seit 22.12.2026) ═══════
@@ -3359,7 +3412,12 @@ WBTor.start(function(){
 master=loadMaster(); entries=load(); settings=loadSettings(); rechnungen=loadInv();
 applySettingsUI();autoSnapshot();
 (function(){const r=localStorage.getItem(RUN_KEY);if(r){try{const c=JSON.parse(r);if(c&&c.running){clock=c;
-  if(clock.paused){uiPaused();tick();}else{tickTimer=setInterval(tick,1000);uiRunning();tick();}}}catch(e){}}})();
+  if(clock.paused){uiPaused();tick();}else{tickTimer=setInterval(tick,1000);uiRunning();tick();}}}catch(e){}}
+  /* Seit 23.12.2026: noch nicht zugeordnete Zeit wieder vorlegen; „Uhr starten“ im Kontor startet hier wirklich. */
+  if(!clock.running)offenHolen();
+  const starten=()=>{if(!clock.running&&!$("overlay").classList.contains("open"))$("toggle").click();};
+  if(location.hash==="#start"){history.replaceState(history.state,"",location.pathname+location.search);starten();}
+  addEventListener("message",e=>{if(e.origin===location.origin&&e.data&&e.data.wb==="uhr-start")starten();});})();
 (async()=>{try{const h=await idbGet("excelHandle");if(h){linkedHandle=h;linkedName=h.name;
   const p=h.queryPermission?await h.queryPermission({mode:"readwrite"}):"prompt";permGranted=(p==="granted");}}catch(e){}updateLinkStatus();})();
 render();updateLinkStatus();abChip();
@@ -3427,5 +3485,9 @@ zeitenSpiegeln();
 })();
 </script>
 
+<script>/* Kopf beim Scrollen (seit 23.12.2026): setzt html.gescrollt, der Stil steht im Werkbank-Leitstand */
+(function(){var h=document.documentElement,f=function(){h.classList.toggle('gescrollt',scrollY>8);};
+  addEventListener('scroll',f,{passive:true});f();})();
+</script>
 </body>
 </html>
