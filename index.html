@@ -618,7 +618,7 @@ html[data-theme="light"]{
 .nav .pill{height:36px}
 .nav .icon-btn{width:36px;padding:0;justify-content:center}
 .nav .icon-btn svg{width:17px;height:17px}
-body{padding-top:86px}
+body{padding-top:calc(86px + env(safe-area-inset-top))}
 footer.site{position:relative;max-width:1180px;margin:0 auto;
   padding:24px 22px calc(36px + env(safe-area-inset-bottom));
   display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between;
@@ -636,7 +636,7 @@ footer.site .pill.sm{height:30px;padding:0 11px;font-size:13px;font-family:var(-
 #dlgSrc .body{padding:20px;overflow:auto;display:grid;gap:10px}
 #dlgSrc .body .reihe{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 #dlgSrc footer{display:flex;padding:15px 20px;border-top:1px solid var(--line)}
-@media (max-width:760px){ .nav{padding-left:16px;padding-right:16px} body{padding-top:80px}
+@media (max-width:760px){ .nav{padding-left:16px;padding-right:16px} body{padding-top:calc(80px + env(safe-area-inset-top))}
   footer.site{padding-left:16px;padding-right:16px} }
 
 /* ═══════ Bühne und Reiter (seit 21.11.2026) ═══════ */
@@ -985,6 +985,9 @@ html .pill[hidden],html .pill:empty{display:none}
 /* ═══ Ende Werkbank-Leitstand ═══ */
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%2306090E'/%3E%3Cg%20transform='translate%2816%2016%29%20scale%280.19%29%20translate%28-60%20-56%29'%3E%3Cpath%20d='M26%2C16%20V62%20A34%2C34%200%200%200%2094%2C62%20V16'%20fill='none'%20stroke='%23EDF0F3'%20stroke-width='22'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3Ccircle%20cx='60'%20cy='64'%20r='18.5'%20fill='%23F2B33D'/%3E%3C/g%3E%3C/svg%3E">
+<!-- Himmel im Kopfband, eine Quelle für Kontor und alle Werkzeuge -->
+<script src="../Kontor/himmel/himmel.js" defer></script>
+<link rel="stylesheet" href="../Kontor/himmel/form.css">
 </head>
 <body>
 <div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
