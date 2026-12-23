@@ -3446,11 +3446,14 @@ master=loadMaster(); entries=load(); settings=loadSettings(); rechnungen=loadInv
 applySettingsUI();autoSnapshot();
 (function(){const r=localStorage.getItem(RUN_KEY);if(r){try{const c=JSON.parse(r);if(c&&c.running){clock=c;
   if(clock.paused){uiPaused();tick();}else{tickTimer=setInterval(tick,1000);uiRunning();tick();}}}catch(e){}}
-  /* Seit 23.12.2026: noch nicht zugeordnete Zeit wieder vorlegen; „Uhr starten“ im Kontor startet hier wirklich. */
+  /* Seit 23.12.2026: noch nicht zugeordnete Zeit wieder vorlegen; „Uhr starten“ und „Stoppen“ im Kontor wirken hier wirklich. */
   if(!clock.running)offenHolen();
   const starten=()=>{if(!clock.running&&!$("overlay").classList.contains("open"))$("toggle").click();};
-  if(location.hash==="#start"){history.replaceState(history.state,"",location.pathname+location.search);starten();}
-  addEventListener("message",e=>{if(e.origin===location.origin&&e.data&&e.data.wb==="uhr-start")starten();});})();
+  const stoppen=()=>{if(clock.running)$("toggle").click();};
+  const auftrag={"#start":starten,"#stopp":stoppen}[location.hash];
+  if(auftrag){history.replaceState(history.state,"",location.pathname+location.search);auftrag();}
+  addEventListener("message",e=>{if(e.origin!==location.origin||!e.data)return;
+    if(e.data.wb==="uhr-start")starten();else if(e.data.wb==="uhr-stopp")stoppen();});})();
 (async()=>{try{const h=await idbGet("excelHandle");if(h){linkedHandle=h;linkedName=h.name;
   const p=h.queryPermission?await h.queryPermission({mode:"readwrite"}):"prompt";permGranted=(p==="granted");}}catch(e){}updateLinkStatus();})();
 render();updateLinkStatus();abChip();
