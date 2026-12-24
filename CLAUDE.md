@@ -7,6 +7,7 @@ Live: <https://maikunverricht.github.io/Stempeluhr/>, eingebettet im [Kontor](ht
 ## Aufbau
 
 - Eine einzige `index.html` mit CSS und JavaScript darin. Kein Build, kein Paketmanager, kein Server.
+- Fremde Bibliotheken (Excel, PDF) liegen in `vendor/`, Schriften sind eingebettet. Die CSP im Kopf lässt keine fremden Server zu; nichts von einem CDN nachladen.
 - Daten bleiben im Browser des Geräts oder in einer Datei, die der Nutzer selbst verknüpft.
 - Der Block `WERKBANK-BUS` hält die Werkzeuge im selben Browser auf gleichem Stand. Er steht gleichlautend in Auftragsbuch, Stempeluhr, Kontor und `Kontor/personal/`; Änderungen überall nachziehen.
 - Nur `index.html` bearbeiten. `Stempeluhr.html` ist eine ältere Kopie und wird nicht gepflegt.
