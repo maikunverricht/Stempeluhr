@@ -2512,8 +2512,8 @@ setInterval(()=>{if(!document.hidden&&!(clock&&clock.running&&!clock.paused))suB
 /* Zuordnen: die Aufträge als Karten, zuletzt genutzte zuerst. */
 function suWahlenBauen(){
   const box=$("suWahlen");if(!box)return;
-  const zuletzt={};entries.forEach(e=>{const k=e.auftraggeber+"|"+e.auftrag;zuletzt[k]=Math.max(zuletzt[k]||0,e.start);});
-  const liste=master.auftraege.filter(a=>!(settings.hideErledigt&&!a.offen))
+  const zuletzt={},karte=karteName(pendingAgb);entries.forEach(e=>{const k=e.auftraggeber+"|"+e.auftrag;zuletzt[k]=Math.max(zuletzt[k]||0,e.start);});
+  const liste=master.auftraege.filter(a=>!(settings.hideErledigt&&!a.offen)&&(!karte||a.agb===karte))
     .map(a=>({agb:a.agb,auf:a.titel,t:zuletzt[a.agb+"|"+a.titel]||0})).sort((a,b)=>b.t-a.t).slice(0,6);
   box.innerHTML=liste.map((a,i)=>'<button type="button" class="su-wahl" data-i="'+i+'" style="--c:'+suFarbe(a.agb+"|"+a.auf)+'"><span class="av">'+esc(suKuerzel(a.agb))+
     '</span><span class="t"><b>'+esc(a.auf)+'</b><small>'+esc(a.agb)+'</small></span><span class="h"></span></button>').join("");
@@ -2525,6 +2525,7 @@ function suWahlenBauen(){
     sf.value=a.auf;}
   box.querySelectorAll(".su-wahl").forEach(b=>b.addEventListener("click",()=>waehlen(+b.dataset.i)));
   if(liste.length)waehlen(0);
+  else if(karte){const sa=$("mAuftraggeber");sa.value=karte;sa.dispatchEvent(new Event("change"));}
 }
 
 // ---- Warnbanner ----
@@ -2535,6 +2536,7 @@ $("warnDismiss").addEventListener("click",()=>{localStorage.setItem(WARN_KEY,"1"
 // ---- Uhr mit Pause + Persistenz ----
 function persistRun(){if(clock.running)localStorage.setItem(RUN_KEY,JSON.stringify(clock));else localStorage.removeItem(RUN_KEY);
   zeitenSpiegeln();WB.melden("uhr",{aktiv:!!clock.running,pausiert:!!clock.paused});}
+function karteName(id){const g=id&&master.auftraggeber.find(x=>x.id===String(id)&&x.aktiv);return g?g.name:"";}
 function currentElapsed(){return clock.accumSec+(clock.segStart?(Date.now()-clock.segStart)/1000:0);}
 function uiRunning(){$("toggle").textContent="Stopp";$("toggle").classList.add("running");$("state").textContent="Läuft";
   $("pauseBtn").style.display="";$("pauseBtn").textContent="Pause";$("pauseBtn").dataset.z="pause";$("pauseBtn").title="Pause";$("pauseBtn").setAttribute("aria-label","Pause");}
@@ -2545,20 +2547,23 @@ function uiIdle(){$("toggle").textContent="Start";$("toggle").classList.remove("
   $("liveMeta").textContent="Noch keine laufende Erfassung";document.title=TITEL0;suBuehne();}
 function tick(){const el=currentElapsed();document.title=(clock.paused?"⏸ ":"▶ ")+fmtClock(el)+":"+String(Math.floor(el%60)).padStart(2,"0")+" · Stempeluhr";$("time").textContent=fmtClock(el);$("sec").textContent=String(Math.floor(el%60)).padStart(2,"0");
   ring.style.strokeDashoffset=C*(1-(el%3600)/3600);
-  $("liveMeta").textContent=(clock.paused?"Pausiert · ":"Läuft seit ")+dt(clock.bookingStart).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+  $("liveMeta").textContent=(clock.paused?"Pausiert · ":"Läuft seit ")+dt(clock.bookingStart).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+(karteName(clock.agbId)?" · "+karteName(clock.agbId):"");
   suBuehne();suOffenZeigen();if(Math.floor(el)%60===0)renderWeek();}
 /* Seit 23.12.2026: Die gestoppte Zeit liegt bis zum Speichern oder Verwerfen im Speicher.
    Lädt die Seite vorher neu, fragt der Dialog beim nächsten Start noch einmal nach. */
-function offenMerken(){localStorage.setItem(OFFEN_KEY,JSON.stringify({start:pendingStart,end:pendingEnd,dur:pendingDur}));}
+function offenMerken(){localStorage.setItem(OFFEN_KEY,JSON.stringify({start:pendingStart,end:pendingEnd,dur:pendingDur,agbId:pendingAgb||undefined}));}
 function offenWeg(){localStorage.removeItem(OFFEN_KEY);}
 function offenHolen(){let o=null;try{o=JSON.parse(localStorage.getItem(OFFEN_KEY));}catch(e){}
   if(!o||!(o.start>0)||!(o.end>=o.start)||!(o.dur>=0))return false;
-  pendingStart=o.start;pendingEnd=o.end;pendingDur=o.dur;$("mDur").textContent=fmtDauer(pendingDur);openBooking();return true;}
-function startClock(){if(offenHolen())return;clock={running:true,paused:false,accumSec:0,segStart:Date.now(),bookingStart:Date.now()};persistRun();uiRunning();tick();tickTimer=setInterval(tick,1000);}
+  pendingStart=o.start;pendingEnd=o.end;pendingDur=o.dur;pendingAgb=o.agbId?String(o.agbId):"";$("mDur").textContent=fmtDauer(pendingDur);openBooking();return true;}
+/* Seit 24.12.2026: Die Zugangskarte im Kontor nennt beim Einstempeln den Auftraggeber. Er bleibt an der laufenden
+   und an der gestoppten Zeit und ist beim Zuordnen schon gewählt. Direkt hier gestartet bleibt er leer. */
+let pendingAgb="",karteAgb="";
+function startClock(){if(offenHolen())return;clock={running:true,paused:false,accumSec:0,segStart:Date.now(),bookingStart:Date.now(),agbId:karteAgb||undefined};persistRun();uiRunning();tick();tickTimer=setInterval(tick,1000);}
 function pauseClock(){if(!clock.running||clock.paused)return;clock.accumSec+=(Date.now()-clock.segStart)/1000;clock.segStart=null;clock.paused=true;persistRun();clearInterval(tickTimer);tick();uiPaused();}
 function resumeClock(){if(!clock.running||!clock.paused)return;clock.segStart=Date.now();clock.paused=false;persistRun();tickTimer=setInterval(tick,1000);uiRunning();tick();}
 function stopClock(){const total=Math.round(currentElapsed());
-  pendingStart=clock.bookingStart;pendingEnd=Date.now();pendingDur=roundDur(total);
+  pendingStart=clock.bookingStart;pendingEnd=Date.now();pendingDur=roundDur(total);pendingAgb=clock.agbId?String(clock.agbId):"";
   offenMerken();   /* erst merken, dann die laufende Uhr löschen */
   clock.running=false;clearInterval(tickTimer);persistRun();uiIdle();$("mDur").textContent=fmtDauer(pendingDur);openBooking();}
 $("toggle").addEventListener("click",()=>clock.running?stopClock():startClock());
@@ -3448,12 +3453,12 @@ applySettingsUI();autoSnapshot();
   if(clock.paused){uiPaused();tick();}else{tickTimer=setInterval(tick,1000);uiRunning();tick();}}}catch(e){}}
   /* Seit 23.12.2026: noch nicht zugeordnete Zeit wieder vorlegen; „Uhr starten“ und „Stoppen“ im Kontor wirken hier wirklich. */
   if(!clock.running)offenHolen();
-  const starten=()=>{if(!clock.running&&!$("overlay").classList.contains("open"))$("toggle").click();};
+  const starten=id=>{if(clock.running||$("overlay").classList.contains("open"))return;karteAgb=karteName(id)?String(id):"";$("toggle").click();karteAgb="";};
   const stoppen=()=>{if(clock.running)$("toggle").click();};
-  const auftrag={"#start":starten,"#stopp":stoppen}[location.hash];
+  const [was,wer]=location.hash.split("="),auftrag={"#start":()=>starten(decodeURIComponent(wer||"")),"#stopp":stoppen}[was];
   if(auftrag){history.replaceState(history.state,"",location.pathname+location.search);auftrag();}
   addEventListener("message",e=>{if(e.origin!==location.origin||!e.data)return;
-    if(e.data.wb==="uhr-start")starten();else if(e.data.wb==="uhr-stopp")stoppen();});})();
+    if(e.data.wb==="uhr-start")starten(e.data.agbId);else if(e.data.wb==="uhr-stopp")stoppen();});})();
 (async()=>{try{const h=await idbGet("excelHandle");if(h){linkedHandle=h;linkedName=h.name;
   const p=h.queryPermission?await h.queryPermission({mode:"readwrite"}):"prompt";permGranted=(p==="granted");}}catch(e){}updateLinkStatus();})();
 render();updateLinkStatus();abChip();
