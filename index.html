@@ -982,6 +982,13 @@ html .warnbanner{max-width:none;width:auto;margin:12px clamp(14px,2.4vw,36px) 0}
 html.eingebettet body{padding-top:0}
 html button.ghost{border:0;border-radius:999px;background:var(--k-karte);color:var(--k-tinte);box-shadow:var(--k-s1)}
 html button.ghost:hover{background:var(--k-karte);box-shadow:var(--k-s2)}
+/* Datum liegt am Rechner auf dem Himmel: eigener Grund, damit es zu jeder Tageszeit lesbar ist */
+@media (min-width:900px){html #suDatum{width:fit-content;padding:5px 12px;border-radius:999px;background:var(--k-karte);color:var(--k-tinte-2)}html #suDatum::after{display:none}}
+/* Zwei Felder nebeneinander dürfen schmaler werden als ihr Vorschlag */
+html .modal .field{min-width:0}html .modal .field input{min-width:0;max-width:100%}
+@media (max-width:640px){html .modal .field input[type="date"],html .modal .field input[type="time"]{padding-left:10px;padding-right:8px}}
+/* Woche blättern */
+html .su-wk{display:flex;align-items:center;gap:8px;margin-bottom:14px}html .su-wk b{flex:1;font-weight:500}
 /* Seit 23.12.2026: Ohne Weichzeichner braucht alles Schwebende einen deckenden Grund. */
 html .toast,html .modal,html dialog,html dialog .sheet{background:var(--k-karte);color:var(--k-tinte)}
 /* Seit 23.12.2026: Text in Pillen mittig; Tabellen am Handy als Karten statt seitlich abgeschnitten. */
@@ -2888,7 +2895,7 @@ function renderKonto(){
 
 /* Seit 22.11.2026: „Nicht abgerechnet“ rechnet die laufende Zeit mit – zum Satz der letzten
    Buchung, weil der Auftrag erst beim Stoppen gewählt wird. Nach dem Stoppen zählt die echte Buchung. */
-let suOffen=null;
+let suOffen=null,suOhneRb=false;
 function suLaufSatz(){let l=null;entries.forEach(e=>{if(!l||e.start>l.start)l=e;});return l?{satz:satzVon(l)||satzFuer(l.auftraggeber,l.auftrag),wer:l.auftrag||l.auftraggeber}:{satz:60,wer:""};}
 function suOffenZeigen(){
   const k=$("s-open");if(!k)return;
@@ -2896,7 +2903,7 @@ function suOffenZeigen(){
   let lauf=0;try{lauf=clock&&clock.running?currentElapsed():0;}catch(e){}
   if(lauf>0){const ls=suLaufSatz();k.textContent=eur.format(suOffen+hours(lauf)*ls.satz);k.classList.add("live");
     k.title="Inklusive laufender Zeit ("+fmtClock(lauf)+" h), geschätzt mit "+eur.format(ls.satz)+"/h"+(ls.wer?" wie zuletzt bei „"+ls.wer+"“":"")+". Nach dem Stoppen zählt die Buchung.";}
-  else{k.textContent=eur.format(suOffen);k.title="";k.classList.remove("live");}
+  else{k.textContent=eur.format(suOffen);k.title=suOhneRb?"Alle Buchungen. Ein Rechnungsbuch wurde auf diesem Gerät nicht gefunden.":"";k.classList.remove("live");}
 }
 function monatAgg(){const m={};entries.forEach(e=>{const d=dt(e.start),ym=d.getFullYear()+"-"+two(d.getMonth()+1),k=ym+"|"+e.auftraggeber;
   if(!m[k])m[k]={key:k,ym:ym,monat:d.toLocaleDateString("de-DE",{month:"long",year:"numeric"}),agb:e.auftraggeber,sec:0,eur:0,saetze:new Set(),ord:d.getFullYear()*100+d.getMonth()};
@@ -2930,7 +2937,9 @@ function renderMonat(){
     else if(offBuch){sum.textContent=offBuch+(offBuch===1?" Buchung offen · ":" Buchungen offen · ")+eur.format(offEur);sum.className="pill warn";}
     else{sum.textContent="alles abgerechnet";sum.className="pill ok";}
   }
-  suOffen = st ? offEur : null; suOffenZeigen();
+  /* Ohne Rechnungsbuch ist noch nichts abgerechnet: dann zählt alles Gebuchte */
+  suOhneRb = !st;
+  suOffen = st ? offEur : entries.length ? entries.reduce((s,e)=>s+hours(e.dur)*satzVon(e),0) : null; suOffenZeigen();
   if(settings.onlyOpenInv)rows=rows.filter(r=>r.ab<r.anz);
 
   const alt=Object.keys(rechnungen).length;
@@ -2995,16 +3004,24 @@ function mobBeschriften(id){const w=$(id);if(!w)return;w.classList.add("mob");
       z.classList.toggle("breit",/^(Monat|Auftraggeber|Auftrag|Notiz|Tätigkeit|Rechnung|Abrechnung \/ Zahlung)$/.test(l)&&!fuss);
       z.classList.toggle("halb",id==="tableWrap"&&(l==="Auftraggeber"||l==="Auftrag"));});});});}
 function startOfWeek(d){const x=new Date(d);const day=(x.getDay()+6)%7;x.setHours(0,0,0,0);x.setDate(x.getDate()-day);return x;}
+let suWocheN=0;   /* 0 = diese Woche, -1 = letzte Woche */
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-suw]");if(!b)return;
+  const n=+b.dataset.suw;suWocheN=n?Math.min(0,suWocheN+n):0;renderWeek();
+  const f=$("weekView").querySelector('[data-suw="'+n+'"]');if(f&&!f.disabled)f.focus({preventScroll:true});});
 function renderWeek(){
   /* Seit 21.11.2026: Säulen je Tag, nach Auftrag eingefärbt; heute mit der
      laufenden Erfassung; gestrichelt die Tagesvorgabe, wenn es eine gibt. */
-  const sow=startOfWeek(new Date());const names=["Mo","Di","Mi","Do","Fr","Sa","So"];
-  const heuteI=(new Date().getDay()+6)%7,live=suLive(),sollT=suSoll("sollTag"),sollW=suSoll("sollWoche");
-  const je={},tage=[0,1,2,3,4,5,6].map(i=>{const s=sow.getTime()+i*864e5;const t={};
-    entries.filter(x=>x.start>=s&&x.start<s+864e5).forEach(x=>{const k=x.auftraggeber+"|"+x.auftrag;t[k]=(t[k]||0)+x.dur;je[k]=(je[k]||0)+x.dur;});return t;});
+  const plusTage=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};   /* auch über die Zeitumstellung richtig */
+  const sow=plusTage(startOfWeek(new Date()),suWocheN*7);const names=["Mo","Di","Mi","Do","Fr","Sa","So"];
+  const heuteI=suWocheN?-1:(new Date().getDay()+6)%7,live=suWocheN?0:suLive(),sollT=suSoll("sollTag"),sollW=suSoll("sollWoche");
+  const je={},tage=[0,1,2,3,4,5,6].map(i=>{const s=plusTage(sow,i).getTime(),e=plusTage(sow,i+1).getTime();const t={};
+    entries.filter(x=>x.start>=s&&x.start<e).forEach(x=>{const k=x.auftraggeber+"|"+x.auftrag;t[k]=(t[k]||0)+x.dur;je[k]=(je[k]||0)+x.dur;});return t;});
   const sums=tage.map((t,i)=>Object.values(t).reduce((a,b)=>a+b,0)+(i===heuteI?live:0));
   const max=Math.max(sollT*3600*1.1,10*3600,...sums),hoehe=innerWidth<900?140:200,tot=sums.reduce((a,b)=>a+b,0);
-  let html='<div class="su-woche">';
+  const tm=x=>two(x.getDate())+"."+two(x.getMonth()+1)+".",so=plusTage(sow,6);
+  let html='<div class="su-wk"><b>KW '+suKw(sow)+" · "+tm(sow)+" – "+tm(so)+so.getFullYear()+'</b>'+
+    (suWocheN?'<button type="button" class="ghost" data-suw="0">Heute</button>':"")+
+    '<button type="button" class="ghost" data-suw="-1" aria-label="Vorige Woche">‹</button><button type="button" class="ghost" data-suw="1" aria-label="Nächste Woche"'+(suWocheN?"":" disabled")+'>›</button></div><div class="su-woche">';
   if(sollT)html+='<div class="su-soll" style="bottom:'+(28+sollT*3600/max*hoehe)+'px"><span>Vorgabe '+suNf1.format(sollT).replace(/,0$/,"")+' h</span></div>';
   html+=tage.map((t,i)=>{const teile=Object.entries(t).map(([k,s])=>'<i title="'+esc(k.replace("|"," · "))+'" style="--c:'+suFarbe(k)+';height:'+(s/max*hoehe)+'px"></i>');
     if(i===heuteI&&live)teile.push('<i class="live" style="height:'+(live/max*hoehe)+'px"></i>');
@@ -3074,7 +3091,7 @@ function renderTable(){rbMerker=null;const rows=tableRows();updateFilterSum(rows
     '<th class="sortable" data-k="auftrag">Auftrag'+arrow("auftrag")+'</th><th>Notiz</th><th>Rechnung</th><th></th></tr></thead><tbody>'+
     rows.map(e=>{const s=dt(e.start),en=dt(e.end||e.start+e.dur*1000);return '<tr><td>'+s.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"2-digit"})+'</td>'+
     '<td class="num">'+s.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+'</td><td class="num">'+en.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+'</td>'+
-    '<td class="num">'+fmtClock(e.dur)+' <small style="color:var(--muted)">('+nf2.format(hours(e.dur))+')</small></td><td>'+esc(e.auftraggeber)+'</td><td>'+esc(e.auftrag)+'</td>'+
+    '<td class="num">'+(e.dur<60?Math.round(e.dur)+" s":fmtClock(e.dur)+' <small style="color:var(--muted)">('+nf2.format(hours(e.dur))+')</small>')+'</td><td>'+esc(e.auftraggeber)+'</td><td>'+esc(e.auftrag)+'</td>'+
     '<td style="color:var(--muted)">'+esc(e.notiz||"—")+'</td>'+
     '<td style="white-space:nowrap">'+rechnungsZelle(e)+'</td><td style="white-space:nowrap"><button class="ghost" style="padding:2px 7px" data-edit="'+e.id+'">✎</button> <button class="del" data-id="'+e.id+'">✕</button></td></tr>';}).join("")+'</tbody>'+tableFoot(rows)+'</table>';mobBeschriften("tableWrap");
   $("tableWrap").querySelectorAll("th.sortable").forEach(th=>th.addEventListener("click",()=>{const k=th.dataset.k;
@@ -3492,8 +3509,25 @@ abLaden();
    Wird im Auftragsbuch etwas geändert — im anderen Tab oder in der
    Kachel des Cockpits daneben — kommt es hier ohne Neuladen an.
    Beim Zurückwechseln auf diesen Tab wird zusätzlich nachgesehen. */
+/* Uhr und Buchungen aus einem zweiten Fenster übernehmen, sonst zeigt dieses hier „Bereit“,
+   während dort die Zeit läuft, und überschreibt beim Speichern fremde Buchungen. */
+function uhrAbgleichen(){
+  let c=null;try{c=JSON.parse(localStorage.getItem(RUN_KEY)||"null");}catch(e){}
+  const an=!!(c&&c.running);
+  if(!an&&!clock.running)return;
+  if(an&&JSON.stringify(c)===JSON.stringify(clock))return;
+  clearInterval(tickTimer);
+  if(!an){clock.running=false;uiIdle();renderWeek();suOffenZeigen();return;}
+  clock=c;
+  if(clock.paused){tick();uiPaused();}else{uiRunning();tick();tickTimer=setInterval(tick,1000);}
+}
+addEventListener("storage",e=>{
+  if(e.key===RUN_KEY)uhrAbgleichen();
+  else if(e.key===LS_KEY){entries=load();render();}
+  else if(e.key===OFFEN_KEY&&!e.newValue&&$("overlay").classList.contains("open"))$("overlay").classList.remove("open");
+});
 WB.horchen("auftragsbuch",()=>{abLaden();});
-addEventListener("visibilitychange",()=>{if(!document.hidden)abLaden();});
+addEventListener("visibilitychange",()=>{if(!document.hidden){abLaden();uhrAbgleichen();}});
 zeitenSpiegeln();
 });
 </script>
