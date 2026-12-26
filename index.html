@@ -796,6 +796,9 @@ html,body{overflow-x:clip}
 @media (max-width:700px){.su-einst{grid-template-columns:1fr}}
 .su-andere summary{cursor:pointer;font-size:13px;color:var(--text-2);margin:2px 0 10px}
 #overlay .modal-actions .save{flex:1}
+/* „Speichern“ bleibt sichtbar, auch wenn das Blatt im Kontor am Handy scrollen muss */
+#overlay .modal-actions{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom));z-index:2;margin:14px -22px calc(-22px - env(safe-area-inset-bottom));
+  padding:12px 22px calc(16px + env(safe-area-inset-bottom));background:var(--k-karte,var(--surface));border-top:1px solid var(--line)}
 
 @media (max-width:900px){
   .su{padding:0 16px 30px}
